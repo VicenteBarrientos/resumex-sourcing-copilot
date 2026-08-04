@@ -444,7 +444,7 @@ function scoreLegalPracticeArea(text: string, criteria?: ExtractedCriteria): num
   const wanted = legalCriteriaText(criteria);
   let score = 0;
 
-  for (const { pattern, label } of LEGAL_PRACTICE_PATTERNS) {
+  for (const { pattern } of LEGAL_PRACTICE_PATTERNS) {
     const wantedMatch = !wanted || pattern.test(wanted);
     if (wantedMatch && pattern.test(text)) {
       score += 5;

@@ -588,6 +588,10 @@ function exportToCsv(searches: SourcingSearch[]): void {
   URL.revokeObjectURL(url);
 }
 
+function getGeneratedDateLabel(): string {
+  return new Date().toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
 // --- UI ---
 
 export default function Home() {
@@ -631,16 +635,6 @@ export default function Home() {
     null,
   );
 
-  useEffect(() => {
-    if (!result) {
-      setGeneratedDateLabel(null);
-      return;
-    }
-    setGeneratedDateLabel(
-      new Date().toLocaleDateString("en-US", { dateStyle: "medium" }),
-    );
-  }, [result]);
-
   const generatedDate = generatedDateLabel;
 
   const modeHint = useMemo(() => {
@@ -668,15 +662,7 @@ export default function Home() {
       return { items: [], selectedCount: 0, totalCredits: 0 };
     }
     return estimateSearchCost(result.searches, selectedSearchIds);
-  }, [result?.searches, selectedSearchIds]);
-
-  useEffect(() => {
-    if (result?.searches.length) {
-      setSelectedSearchIds(getAllSearchIds(result.searches));
-    } else {
-      setSelectedSearchIds(new Set());
-    }
-  }, [result?.searches]);
+  }, [result, selectedSearchIds]);
 
   const filteredCandidates = useMemo(() => {
     let list = [...candidates];
@@ -711,7 +697,15 @@ export default function Home() {
   );
 
   useEffect(() => {
-    setSavedProjects(getAllProjects());
+    let active = true;
+
+    queueMicrotask(() => {
+      if (active) setSavedProjects(getAllProjects());
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const refreshSavedProjects = useCallback(() => {
@@ -768,9 +762,13 @@ export default function Home() {
       const criteria = normalizeExtractedCriteria(project.extracted_criteria);
       const searches = generateSearches(criteria, mode);
       setResult({ criteria, searches });
+      setSelectedSearchIds(getAllSearchIds(searches));
+      setGeneratedDateLabel(getGeneratedDateLabel());
       setHasSearched(true);
     } else {
       setResult(null);
+      setSelectedSearchIds(new Set());
+      setGeneratedDateLabel(null);
       setHasSearched(!!project.job_description.trim());
     }
 
@@ -813,10 +811,11 @@ export default function Home() {
           searches,
         });
         setSelectedSearchIds(getAllSearchIds(searches));
+        setGeneratedDateLabel(getGeneratedDateLabel());
         setSearchEffectiveness([]);
       }
     },
-    [result?.criteria],
+    [result],
   );
 
   const handleFindCandidates = useCallback(async () => {
@@ -869,6 +868,8 @@ export default function Home() {
       setParseError(aiError);
       const searches = generateSearches(criteria, sourcingMode);
       setResult({ criteria, searches });
+      setSelectedSearchIds(getAllSearchIds(searches));
+      setGeneratedDateLabel(getGeneratedDateLabel());
       setHasSearched(true);
     } catch (error) {
       const message =
@@ -879,6 +880,8 @@ export default function Home() {
       const criteria = parseJobDescription(jobDescription).criteria;
       const searches = generateSearches(criteria, sourcingMode);
       setResult({ criteria, searches });
+      setSelectedSearchIds(getAllSearchIds(searches));
+      setGeneratedDateLabel(getGeneratedDateLabel());
       setHasSearched(true);
     } finally {
       setIsParsing(false);
@@ -891,6 +894,7 @@ export default function Home() {
     setLoadedProjectId(null);
     setJobDescription("");
     setResult(null);
+    setGeneratedDateLabel(null);
     setHasSearched(false);
     setCopiedIndex(null);
     setCandidates([]);
@@ -919,7 +923,7 @@ export default function Home() {
       if (!result?.searches.length) return;
       setSelectedSearchIds(applySearchPreset(result.searches, preset));
     },
-    [result?.searches],
+    [result],
   );
 
   const handleToggleSearch = useCallback((searchId: string, checked: boolean) => {
@@ -1076,7 +1080,7 @@ export default function Home() {
     } finally {
       setIsRanking(false);
     }
-  }, [candidates, jobDescription, result?.criteria, sourcingMode]);
+  }, [candidates, jobDescription, result, sourcingMode]);
 
   const handleEnrichCandidates = useCallback(async () => {
     if (!candidates.length) return;
@@ -1123,7 +1127,7 @@ export default function Home() {
     } finally {
       setIsEnriching(false);
     }
-  }, [candidates, result?.criteria]);
+  }, [candidates, result]);
 
   const updateCandidateStatus = useCallback(
     (id: string, status: CandidateStatus) => {
@@ -1161,9 +1165,6 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <span className="badge-version">
-              v18 — Collapsible Sections + TalentX Theme
-            </span>
           </div>
         </div>
       </header>
@@ -1433,8 +1434,6 @@ export default function Home() {
             >
               <SearchCostPanel
                 estimate={searchCostEstimate}
-                selectedCount={selectedSearchIds.size}
-                totalSearches={result.searches.length}
                 onPreset={handleApplySearchPreset}
               />
             </CollapsibleSection>
@@ -1683,7 +1682,7 @@ export default function Home() {
       </main>
 
       <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800/60 dark:text-slate-500">
-        ResumeX Sourcing Copilot · Version 18 · Collapsible sections + TalentX theme · Local projects · No scraping or outreach
+        ResumeX Sourcing Copilot · Local projects · No automated outreach · Enrichment reads selected public pages
       </footer>
     </div>
   );
@@ -2533,13 +2532,9 @@ function ActionBadge({ action }: { action?: RecommendedAction | null }) {
 
 function SearchCostPanel({
   estimate,
-  selectedCount,
-  totalSearches,
   onPreset,
 }: {
   estimate: ReturnType<typeof estimateSearchCost>;
-  selectedCount: number;
-  totalSearches: number;
   onPreset: (preset: SearchSelectionPreset) => void;
 }) {
   return (

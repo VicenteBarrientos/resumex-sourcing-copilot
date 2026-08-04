@@ -6,7 +6,6 @@ import {
   type CollapsibleSectionKey,
 } from "@/lib/collapsible-sections";
 import {
-  useCallback,
   useEffect,
   useState,
   type ReactNode,
@@ -55,14 +54,19 @@ export function CollapsibleSection({
   const [open, setOpen] = useState(defaultOpen);
   const [mounted, setMounted] = useState(false);
 
-  const syncFromStorage = useCallback(() => {
-    setOpen(readSectionOpen(sectionKey, defaultOpen));
-  }, [sectionKey, defaultOpen]);
-
   useEffect(() => {
-    setMounted(true);
-    syncFromStorage();
-  }, [syncFromStorage, sectionVersion]);
+    let active = true;
+
+    queueMicrotask(() => {
+      if (!active) return;
+      setMounted(true);
+      setOpen(readSectionOpen(sectionKey, defaultOpen));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [defaultOpen, sectionKey, sectionVersion]);
 
   const isOpen = mounted ? open : defaultOpen;
 

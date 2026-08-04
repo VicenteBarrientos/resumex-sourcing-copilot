@@ -15,8 +15,17 @@ export function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    setPreference(getStoredThemePreference());
+    let active = true;
+
+    queueMicrotask(() => {
+      if (!active) return;
+      setMounted(true);
+      setPreference(getStoredThemePreference());
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleChange = (next: ThemePreference) => {
