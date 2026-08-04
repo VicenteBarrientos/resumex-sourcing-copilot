@@ -1,36 +1,132 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ResumeX Sourcing Copilot
 
-## Getting Started
+<p align="center">
+  <strong>Turn a job description into a structured, reviewable sourcing project.</strong><br />
+  Generate role-specific searches, validate public results, enrich selected profiles, rank candidates, and export a recruiter-owned shortlist.
+</p>
 
-First, run the development server:
+<p align="center">
+  <a href="https://resumex-sourcing-copilot.vercel.app"><strong>Open the live prototype</strong></a>
+  ·
+  <a href="#local-setup">Run locally</a>
+  ·
+  <a href="#responsible-use-and-deployment">Deployment notes</a>
+</p>
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-16-111111?logo=nextdotjs" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tests-69_passing-16A34A" alt="69 tests passing at the time of this README update" />
+  <img src="https://img.shields.io/badge/Status-prototype-F59E0B" alt="Prototype status" />
+</p>
+
+![ResumeX Sourcing Copilot preview](./docs/product-preview.png)
+
+> [!IMPORTANT]
+> This repository is a sourcing prototype, not an autonomous hiring system. A recruiter remains responsible for search strategy, candidate relevance, fair evaluation, outreach, and compliance with each data source's terms.
+
+## Workflow
+
+1. Paste a job description and choose **General**, **Engineering**, or **Legal** sourcing mode.
+2. Parse the role into structured criteria.
+3. Generate Boolean and source-specific searches.
+4. Run selected searches through Serper and validate the returned URLs.
+5. Import or enrich selected public profiles.
+6. Apply ranking factors, recruiter notes, and statuses.
+7. Export a reviewed candidate set to CSV.
+
+Projects are stored in the browser's `localStorage`; there is no shared account database in this repository.
+
+## What is implemented
+
+- Role-aware search generation for general, engineering, and legal sourcing
+- Search presets, selection controls, and request-cost estimates
+- Job-description parsing with an OpenAI-assisted route and a local fallback
+- Serper-backed discovery with URL/result validation
+- Manual candidate import and public-page enrichment
+- Candidate ranking factors, recruiter statuses, recommended actions, and export filters
+- Local project persistence and CSV export
+- Unit coverage for search generation, ranking, parsing, validation, import, cost, and export logic
+
+## Architecture
+
+```mermaid
+flowchart LR
+  JD["Job description"] --> Parse["Criteria parser"]
+  Parse --> Searches["Search generator"]
+  Searches --> Serper["Serper API"]
+  Serper --> Validate["Result validation"]
+  Validate --> Review["Recruiter review"]
+  Review --> Enrich["Optional public-page enrichment"]
+  Enrich --> Rank["Ranking factors"]
+  Rank --> CSV["CSV export"]
+  Review <--> Local["Browser localStorage"]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+git clone https://github.com/VicenteBarrientos/resumex-sourcing-copilot.git
+cd resumex-sourcing-copilot
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+On Windows PowerShell, replace the copy command with:
 
-## Learn More
+```powershell
+Copy-Item .env.example .env.local
+```
 
-To learn more about Next.js, take a look at the following resources:
+Configure the integrations you want to use:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```env
+SERPER_API_KEY="your_serper_api_key_here"
+OPENAI_API_KEY="your_openai_api_key_here"
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open <http://localhost:3000>.
 
-## Deploy on Vercel
+## Commands
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server. |
+| `npm test` | Run the TypeScript unit suite. |
+| `npm run lint` | Run ESLint. |
+| `npm run build` | Create a production build. |
+| `npm run start` | Serve a completed build. |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Data handling
+
+- Job descriptions, saved projects, candidates, and recruiter notes are stored locally in the current browser.
+- Serper receives generated search queries when a search is executed.
+- OpenAI receives role or selected public-profile context only when the corresponding AI-assisted action is used.
+- Clearing the site's browser storage removes locally saved projects.
+
+Do not paste confidential candidate information unless your deployment, vendor agreements, and privacy process permit it.
+
+## Responsible use and deployment
+
+The UI does not send outreach or make hiring decisions. Optional enrichment does retrieve public pages selected by the user.
+
+Before exposing a fork to untrusted traffic, add authentication, request quotas, durable rate limiting, and outbound-request protections that block private/internal network targets. Without those controls, public API routes can consume paid provider keys or be abused as an outbound fetch service.
+
+## Project structure
+
+```text
+app/                 UI and API routes
+components/          Shared interface components
+lib/
+  search-generator   Search strategy generation
+  candidate-*        Validation, ranking and export
+  jd-parse            Job-description criteria
+  projects            Browser persistence
+  *.test.ts           Unit tests
+```
+
+## Related projects
+
+- [ResumeX](https://github.com/VicenteBarrientos/ResumeX) — candidate job-search workspace
+- [TalentX Recruiting](https://talentxrecruiting.com) — recruiting website and portfolio
